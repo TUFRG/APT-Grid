@@ -1216,7 +1216,7 @@ class MeshTuningPage(BasePage):
             return
 
         try:
-            if key in ["additionalTangentialRefine", "additionalAxialRefine"]:
+            if key == "additionalAxialRefine":
                 self.app.state.set(key, int(float(value)))
             else:
                 self.app.state.set(key, float(value))

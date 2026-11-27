@@ -4590,7 +4590,7 @@ def main() -> int:
     # Mesh tuning inputs
     gRad = get_float(config, "gRad", 2)
     gTan = get_float(config, "gTan", 2)
-    additionalTangentialRefine = get_int(config, "additionalTangentialRefine", 3)
+    additionalTangentialRefine = get_float(config, "additionalTangentialRefine", 3)
     dax1primeLE = get_float(config, "dax1primeLE", 0.003)
     rLE = get_float(config, "rLE", 1.25)
     dax1primeTE = get_float(config, "dax1primeTE", 0.002)
