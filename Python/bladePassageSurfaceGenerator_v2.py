@@ -2415,18 +2415,12 @@ def centrePassage(dataset1, dataset2):
         # over to the high theta ones
         dataset2shifted[dataset2[..., 0] <  0, 0] += 2*np.pi
     # Now we guarantee neither dataset is split
-    if (maxTheta1>minTheta2):
+   # if (maxTheta1>minTheta2):
         # if this condition is true, it means the blades are "swapped"
         # need to take blade2 data and add 2*pi to it to fix this
-        dataset2shifted[:, :, 0] += 2*np.pi
+        #dataset2shifted[:, :, 0] += 2*np.pi
     # ... and that dataset1 lies at
     # lower theta coordinates than dataset2
-
-    # However one more check is needed, as it is now possible that
-    # blade 1 also needs to be shifted.
-    minTheta2new = dataset2shifted[..., 0].min()
-    if (minTheta2new - maxTheta1)>np.pi:
-        dataset1shifted[:, :, 0] += 2*np.pi
 
     # Now find middle of passage and ensure shifted properly
     minNewTheta1 = dataset1shifted[..., 0].min()
