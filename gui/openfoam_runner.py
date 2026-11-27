@@ -132,11 +132,12 @@ class OpenFoamRunner:
             "checkMesh",
         ])
 
-    def wsl_single_passage_shell_command(self, source_passage_meshes_folder, source_output_folder, passage_name="passage0"):
+    def wsl_single_passage_shell_command(self, source_passage_meshes_folder, source_output_folder, passage_name="passage0", strict_exit=False):
         #these are the bash commands for staging, meshing, checking, and saving one passage
         source_passage_meshes_folder = source_passage_meshes_folder.replace("\\", "/")
         source_output_folder = source_output_folder.replace("\\", "/")
         safe_passage_name = str(passage_name).replace("'", "")
+        exit_status = '"$CHECKMESH_STATUS"' if strict_exit else "0"
 
         return rf"""
 if ! command -v blockMesh >/dev/null 2>&1; then
@@ -259,13 +260,14 @@ echo "[Saved OpenFOAM mesh] $DEST_POLYMESH"
 if [ "$CHECKMESH_STATUS" -ne 0 ]; then
     echo "[Warning] checkMesh returned status $CHECKMESH_STATUS. Mesh files were still saved."
 fi
-exit 0
+exit {exit_status}
 """.strip()
 
-    def wsl_multipassage_shell_command(self, source_passage_meshes_folder, source_output_folder):
+    def wsl_multipassage_shell_command(self, source_passage_meshes_folder, source_output_folder, strict_exit=False):
         # stage everything inside Linux first, then run the existing two-passage script
         source_passage_meshes_folder = source_passage_meshes_folder.replace("\\", "/")
         source_output_folder = source_output_folder.replace("\\", "/")
+        exit_status = '"$MESH_STATUS"' if strict_exit else "0"
 
         return rf"""
 
@@ -356,15 +358,16 @@ echo "[Saved OpenFOAM cases] $SRC_PASSAGE_MESHES"
 if [ "$MESH_STATUS" -ne 0 ]; then
     echo "[Warning] multipassagetest.sh returned status $MESH_STATUS. Any generated case files were still saved."
 fi
-exit 0
+exit {exit_status}
 """.strip()
 
-    def wsl_full_annulus_shell_command(self, source_passage_meshes_folder, source_output_folder, tolerance_values, max_cores):
+    def wsl_full_annulus_shell_command(self, source_passage_meshes_folder, source_output_folder, tolerance_values, max_cores, strict_exit=False):
         source_passage_meshes_folder = source_passage_meshes_folder.replace("\\", "/")
         source_output_folder = source_output_folder.replace("\\", "/")
         point_merge_tol = tolerance_values.get("pointMergeTol", 0.7)
         edge_merge_tol = tolerance_values.get("edgeMergeTol", 0.00006)
         integral_adj_tol = tolerance_values.get("integralAdjTol", 0.9)
+        exit_status = '"$MESH_STATUS"' if strict_exit else "0"
 
         return rf"""
 
@@ -464,7 +467,7 @@ echo "[Saved OpenFOAM cases] $SRC_PASSAGE_MESHES"
 if [ "$MESH_STATUS" -ne 0 ]; then
     echo "[Warning] buildMesh_fullAnnulus.sh returned status $MESH_STATUS. Any generated case files were still saved."
 fi
-exit 0
+exit {exit_status}
 """.strip()
 
     def write_shell_script(self, shell_command, script_filename, output_folder):
@@ -489,7 +492,7 @@ exit 0
         script_path = self.write_shell_script(shell_command, script_filename, output_folder)
         return self.windows_to_wsl_path(script_path)
 
-    def build_multipassage_command(self, output_folder): #builds the final command used to launch the multipssafe workflow on windsows/wsl/linux
+    def build_multipassage_command(self, output_folder, strict_exit=False): #builds the final command used to launch the multipssafe workflow on windsows/wsl/linux
         working_folder = self.get_passage_meshes_folder()
         bash_script = self.find_multipassage_script()
 
@@ -500,7 +503,7 @@ exit 0
             if shutil.which("wsl"):
                 wsl_passage_meshes_folder = self.windows_to_wsl_path(working_folder)
                 wsl_output_folder = self.windows_to_wsl_path(output_folder)
-                shell_command = self.wsl_multipassage_shell_command(wsl_passage_meshes_folder, wsl_output_folder)
+                shell_command = self.wsl_multipassage_shell_command(wsl_passage_meshes_folder, wsl_output_folder, strict_exit)
                 wsl_script_path = self.write_wsl_shell_script(shell_command, "aptgrid_openfoam_multipassage.sh", output_folder)
                 return ["wsl", "bash", wsl_script_path], working_folder, bash_script
 
@@ -508,7 +511,8 @@ exit 0
             if bash_exe:
                 shell_command = self.wsl_multipassage_shell_command(
                     working_folder.replace("\\", "/"),
-                    output_folder.replace("\\", "/")
+                    output_folder.replace("\\", "/"),
+                    strict_exit
                 )
                 script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_multipassage.sh", output_folder)
                 return [bash_exe, script_path], working_folder, bash_script
@@ -518,12 +522,13 @@ exit 0
         # if native linux/macOS path: run OpenFOAM directly with bash, no WSL path conversion
         shell_command = self.wsl_multipassage_shell_command(
             working_folder.replace("\\", "/"),
-            output_folder.replace("\\", "/")
+            output_folder.replace("\\", "/"),
+            strict_exit
         )
         script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_multipassage.sh", output_folder)
         return ["bash", script_path], working_folder, bash_script
 
-    def build_full_annulus_command(self, output_folder, tolerance_values, max_cores):
+    def build_full_annulus_command(self, output_folder, tolerance_values, max_cores, strict_exit=False):
         working_folder = self.get_passage_meshes_folder()
         bash_script = self.find_full_annulus_script()
 
@@ -535,7 +540,7 @@ exit 0
                 wsl_passage_meshes_folder = self.windows_to_wsl_path(working_folder)
                 wsl_output_folder = self.windows_to_wsl_path(output_folder)
                 shell_command = self.wsl_full_annulus_shell_command(
-                    wsl_passage_meshes_folder, wsl_output_folder, tolerance_values, max_cores
+                    wsl_passage_meshes_folder, wsl_output_folder, tolerance_values, max_cores, strict_exit
                 )
                 wsl_script_path = self.write_wsl_shell_script(shell_command, "aptgrid_openfoam_full_annulus.sh", output_folder)
                 return ["wsl", "bash", wsl_script_path], working_folder, bash_script
@@ -546,7 +551,8 @@ exit 0
                     working_folder.replace("\\", "/"),
                     output_folder.replace("\\", "/"),
                     tolerance_values,
-                    max_cores
+                    max_cores,
+                    strict_exit
                 )
                 script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_full_annulus.sh", output_folder)
                 return [bash_exe, script_path], working_folder, bash_script
@@ -557,7 +563,8 @@ exit 0
             working_folder.replace("\\", "/"),
             output_folder.replace("\\", "/"),
             tolerance_values,
-            max_cores
+            max_cores,
+            strict_exit
         )
         script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_full_annulus.sh", output_folder)
         return ["bash", script_path], working_folder, bash_script
@@ -594,7 +601,7 @@ exit 0
 
         return ["bash", bash_script]
 
-    def build_single_passage_command(self, output_folder, passage_name="passage0"): #final command to launch single passage workflow
+    def build_single_passage_command(self, output_folder, passage_name="passage0", strict_exit=False): #final command to launch single passage workflow
         working_folder = self.get_passage_meshes_folder()
 
         if os.name == "nt":
@@ -604,7 +611,8 @@ exit 0
                 shell_command = self.wsl_single_passage_shell_command(
                     wsl_passage_meshes_folder,
                     wsl_output_folder,
-                    passage_name
+                    passage_name,
+                    strict_exit
                 )
                 wsl_script_path = self.write_wsl_shell_script(shell_command, "aptgrid_openfoam_single.sh", output_folder)
                 return ["wsl", "bash", wsl_script_path], working_folder
@@ -614,7 +622,8 @@ exit 0
                 shell_command = self.wsl_single_passage_shell_command(
                     working_folder.replace("\\", "/"),
                     output_folder.replace("\\", "/"),
-                    passage_name
+                    passage_name,
+                    strict_exit
                 )
                 script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_single.sh", output_folder)
                 return [bash_exe, script_path], working_folder
@@ -624,7 +633,8 @@ exit 0
         shell_command = self.wsl_single_passage_shell_command(
             working_folder.replace("\\", "/"),
             output_folder.replace("\\", "/"),
-            passage_name
+            passage_name,
+            strict_exit
         )
         script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_single.sh", output_folder)
         return ["bash", script_path], working_folder
