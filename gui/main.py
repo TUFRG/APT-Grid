@@ -1591,7 +1591,7 @@ class RunPage(BasePage):
         ParameterHelp(max_cores_help_icon, "CPU cores", PARAMETER_HELP_TEXT.get("maxCores", ""))
 
         button_frame = tk.Frame(run_card, bg="white")
-        button_frame.grid(row=0, column=1, rowspan=2, sticky="e", padx=24, pady=18)
+        button_frame.grid(row=0, column=1, rowspan=4, sticky="ne", padx=24, pady=18)
 
         self.run_button = tk.Button(
             button_frame,
@@ -1628,7 +1628,24 @@ class RunPage(BasePage):
             cursor="hand2",
             width=22
         )
-        self.bash_button.grid(row=1, column=0, sticky="e")
+        self.bash_button.grid(row=1, column=0, sticky="e", pady=(0, 8))
+
+        tk.Button(
+            button_frame,
+            text="Export Config File",
+            command=self.export_config,
+            font=("Segoe UI", 10, "bold"),
+            fg=MAIN_BLUE,
+            bg="#eef7ff",
+            activeforeground=MAIN_BLUE,
+            activebackground="#d6ecff",
+            relief="flat",
+            bd=0,
+            padx=24,
+            pady=10,
+            cursor="hand2",
+            width=22
+        ).grid(row=2, column=0, sticky="e")
 
         console_card = tk.Frame(
             self.body,
@@ -1889,6 +1906,37 @@ class RunPage(BasePage):
             json.dump(config, file, indent=4)
 
         return config_path
+
+    def export_config(self):
+        if not self._validate_inputs():
+            return
+
+        config = self.app.state.values.copy()
+        if config.get("maxCores", AVAILABLE_CORES) >= AVAILABLE_CORES:
+            config["maxCores"] = 0
+
+        output_path = config.get("outputPath", "")
+        config_path = filedialog.asksaveasfilename(
+            title="Export Config File",
+            initialdir=output_path if os.path.isdir(output_path) else None,
+            initialfile="apt_grid_run_config.json",
+            defaultextension=".json",
+            filetypes=[("JSON files", "*.json")]
+        )
+        if not config_path:
+            return
+
+        try:
+            with open(config_path, "w", encoding="utf-8") as file:
+                json.dump(config, file, indent=4)
+        except OSError as error:
+            messagebox.showerror("Config Error", f"Could not write the config file:\n\n{error}")
+            return
+
+        self.append_console(f"\n[Config Exported] {config_path}\n")
+        self.append_console("Nothing was run. The file paths inside point to this computer, so update dataPath and outputPath before running it on another machine.\n")
+        if config["maxCores"] == 0:
+            self.append_console("maxCores is 0, so the run will use all cores on the machine that runs it.\n")
 
     def _print_run_summary(self, config, config_path, backend_script):
         self.append_console("\n" + "=" * 70 + "\n")
