@@ -125,9 +125,7 @@ class OpenFoamRunner:
             f"cp {self.shell_quote(self.posix_join(output_folder, passage_name, 'passageParameters'))} {self.shell_quote(passage_name)}/system/",
             f"cd {self.shell_quote(passage_name)}",
             "sed -i 's/\\r$//' system/geomUpdate.sh 2>/dev/null || true",
-            "sed -i 's/#eval{\\([^}]*\\)}/#calc \"\\1\"/g' system/blockMeshDict 2>/dev/null || true",
             "bash ./geomUpdate.sh",
-            "sed -i 's/#eval{\\([^}]*\\)}/#calc \"\\1\"/g' system/blockMeshDict 2>/dev/null || true",
             "blockMesh",
             "checkMesh",
         ])
@@ -180,10 +178,6 @@ echo "[OpenFOAM staging folder] $(pwd)"
 find . -name "*.sh" -exec sed -i 's/\r$//' {{}} \;
 mkdir -p template/constant/geometry template/system
 
-if [ -f template/system/blockMeshDict ]; then
-    sed -i 's/#eval{{\([^}}]*\)}}/#calc "\1"/g' template/system/blockMeshDict
-fi
-
 if [ ! -d "$AG_RUN_ROOT/outputData/$PASSAGE_NAME" ]; then
     echo "[Error] Missing generated folder: $AG_RUN_ROOT/outputData/$PASSAGE_NAME"
     exit 2
@@ -214,10 +208,6 @@ if [ ! -f ./geomUpdate.sh ]; then
 fi
 
 bash ./geomUpdate.sh
-
-if [ -f system/blockMeshDict ]; then
-    sed -i 's/#eval{{\([^}}]*\)}}/#calc "\1"/g' system/blockMeshDict
-fi
 
 unset FOAM_CASE
 export FOAM_CASE="$(pwd)"
@@ -309,10 +299,6 @@ echo "[OpenFOAM staging folder] $(pwd)"
 
 find . -name "*.sh" -exec sed -i 's/\r$//' {{}} \;
 mkdir -p template/constant/geometry template/system
-
-if [ -f template/system/blockMeshDict ]; then
-    sed -i 's/#eval{{\([^}}]*\)}}/#calc "\1"/g' template/system/blockMeshDict
-fi
 
 if [ ! -f multipassagetest.sh ]; then
     echo "[Error] Missing multipassagetest.sh in: $(pwd)"
@@ -414,10 +400,6 @@ echo "[OpenFOAM staging folder] $(pwd)"
 
 find . -name "*.sh" -exec sed -i 's/\r$//' {{}} \;
 mkdir -p template/constant/geometry template/system
-
-if [ -f template/system/blockMeshDict ]; then
-    sed -i 's/#eval{{\([^}}]*\)}}/#calc "\1"/g' template/system/blockMeshDict
-fi
 
 cp -a template "$AG_RUN_ROOT/template"
 
@@ -581,7 +563,6 @@ exit {exit_status}
                         f'cd "{wsl_working_folder}" || exit 1; '
                         'find . -name "*.sh" -exec sed -i \'s/\\r$//\' {} \\; 2>/dev/null || true; '
                         'mkdir -p template/constant/geometry template/system; '
-                        'sed -i \'s/#eval{\\([^}]*\\)}/#calc "\\1"/g\' template/system/blockMeshDict 2>/dev/null || true; '
                         f'bash "{script_name}"'
                     )
                 else:
