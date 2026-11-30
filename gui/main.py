@@ -19,7 +19,6 @@ WINDOW_SIZE = "1280x800"
 SIDEBAR_WIDTH = 126
 LOGO_FILENAME = "logo.png"
 ICONS_FOLDER = "icons"
-SECOND_LOGO_FILENAME = "second_logo.png"
 SIDEBAR_BG = "#eef7ff"
 CONTENT_BG = "#f8fbff"
 MAIN_BLUE = "#005298"
@@ -2294,34 +2293,6 @@ class AptGridApp(tk.Tk):
             ICONS_FOLDER,
             LOGO_FILENAME
         )
-
-        second_logo_path = os.path.join(
-            os.path.dirname(__file__),
-            ICONS_FOLDER,
-            SECOND_LOGO_FILENAME
-        )
-
-        if os.path.exists(second_logo_path):
-            try:
-                self.floating_logo_2 = self._load_cropped_logo(
-                    second_logo_path, (58, 56, 564, 245), 3
-                )
-
-                logo_2_label = tk.Label(
-                    self.topbar,
-                    image=self.floating_logo_2,
-                    bg=CONTENT_BG,
-                    borderwidth=0,
-                    cursor="hand2"
-                )
-                logo_2_label.pack(side="right", padx=(0, 20), pady=10)
-                logo_2_label.bind(
-                    "<Button-1>",
-                    lambda event: webbrowser.open("https://www.uwindsor.ca/")
-                )
-
-            except Exception as e:
-                print("Second logo failed:", e)
 
         if os.path.exists(first_logo_path):
             try:
