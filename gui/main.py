@@ -1011,8 +1011,8 @@ class MeshTuningPage(BasePage):
         general_fields = [
             ("Radial grading ratio", "gRad", 0.1, 20.0, 0.1),
             ("Tangential grading ratio", "gTan", 0.1, 20.0, 0.1),
-            ("Additional tangential refinement", "additionalTangentialRefine", 0, 200, 1),
-            ("Additional axial refinement", "additionalAxialRefine", 0, 200, 1),
+            ("Additional tangential refinement", "additionalTangentialRefine", 0.1, 200, 1),
+            ("Additional axial refinement", "additionalAxialRefine", 0.1, 200, 1),
         ]
 
         for index, (label_text, key, min_val, max_val, step) in enumerate(general_fields):
@@ -1216,10 +1216,7 @@ class MeshTuningPage(BasePage):
             return
 
         try:
-            if key == "additionalAxialRefine":
-                self.app.state.set(key, int(float(value)))
-            else:
-                self.app.state.set(key, float(value))
+            self.app.state.set(key, float(value))
         except ValueError:
             pass
 
@@ -1885,6 +1882,14 @@ class RunPage(BasePage):
                     "Missing Curve File",
                     f"{label} was not found in the input data folder:\n\n{full_path}"
                 )
+                return False
+
+        for label, key in [
+            ("Additional tangential refinement", "additionalTangentialRefine"),
+            ("Additional axial refinement", "additionalAxialRefine"),
+        ]:
+            if float(self.app.state.get(key, 1)) <= 0:
+                messagebox.showerror("Invalid Mesh Setting", f"{label} must be greater than 0.")
                 return False
 
         return True

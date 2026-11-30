@@ -4595,9 +4595,13 @@ def main() -> int:
     rLE = get_float(config, "rLE", 1.25)
     dax1primeTE = get_float(config, "dax1primeTE", 0.002)
     rTE = get_float(config, "rTE", 1.25)
-    additionalAxialRefine = get_int(config, "additionalAxialRefine", 4)
+    additionalAxialRefine = get_float(config, "additionalAxialRefine", 4)
     rUpFar = get_float(config, "rUpFar", 1.1)
     rDnFar = get_float(config, "rDnFar", 1.1)
+
+    if additionalTangentialRefine <= 0 or additionalAxialRefine <= 0:
+        print("[Error] additionalTangentialRefine and additionalAxialRefine must be greater than 0.")
+        return 1
 
     STLoutput = get_bool(config.get("STLoutput", True), True)
 
