@@ -9,8 +9,8 @@ A desktop interface for APT-Grid. It lets you pick the input curve files, set th
   pip install -r requirements.txt
   ```
 - tkinter, which the GUI is built with. It is included with Python on Windows. On Linux, install the `python3-tk` system package.
-- OpenFOAM, needed only for building the mesh:
-  - On Windows, install WSL with OpenFOAM (v2412 or 12) inside it. The GUI runs the mesh build in WSL automatically.
+- OpenFOAM from openfoam.com (for example v2412), needed only for building the mesh. The openfoam.org versions, such as OpenFOAM 12, do not work because the mesh setup uses `#eval`.
+  - On Windows, install WSL with OpenFOAM inside it. The GUI runs the mesh build in WSL automatically.
   - On Linux, install OpenFOAM normally.
 
 ## Starting the GUI
