@@ -51,4 +51,8 @@ done
 cd passage0
 stitchMesh -toleranceDict toleranceDict -overwrite pCyclic$passagem1 nCyclic0
 rm -rf 0
+createPatch -overwrite
+cd ..
+rm -rf fullAnnulus
+mv passage0 fullAnnulus
 

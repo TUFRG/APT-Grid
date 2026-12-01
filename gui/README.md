@@ -45,9 +45,9 @@ Each setting has a **?** icon that explains what it does. **Clear All** resets t
 4. Click **Build OpenFOAM Mesh**. The GUI picks the workflow based on how many passage folders it finds:
    - 1 passage (periodic): builds and checks a single-passage mesh.
    - 2 passages: builds the two-passage test mesh.
-   - 3 or more passages (aperiodic full wheel): builds every passage mesh in parallel, then merges and stitches them into one full ring using the stitching tolerances from the **Advanced** page.
+   - 3 or more passages (aperiodic full wheel): builds every passage mesh in parallel, then merges and stitches them into one full ring using the stitching tolerances from the **Advanced** page. Empty patches left over from stitching are removed at the end.
 
-   The finished meshes are saved in `passageMeshes/passage*`.
+   The finished meshes are saved in `passageMeshes`. For a full wheel, the joined ring is in `passageMeshes/fullAnnulus`, and the individual passage meshes are in `passageMeshes/passage*`.
 
 Progress and errors are shown in the console on the **Run** page.
 

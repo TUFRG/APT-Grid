@@ -433,7 +433,12 @@ copy_plain_tree() {{
     done
 }}
 
-for CASE_DIR in passage*; do
+cd "$SRC_PASSAGE_MESHES"
+{self.remove_old_passage_cases_script()}
+rm -rf fullAnnulus
+cd "$AG_RUN_ROOT/passageMeshes"
+
+for CASE_DIR in passage* fullAnnulus; do
     if [ -d "$CASE_DIR" ]; then
         echo "[Saving OpenFOAM case] $SRC_PASSAGE_MESHES/$CASE_DIR"
         SRC_CASE="$AG_RUN_ROOT/passageMeshes/$CASE_DIR"
@@ -599,6 +604,7 @@ fi
 
 mkdir -p template/constant/geometry template/system
 {self.remove_old_passage_cases_script()}
+rm -rf fullAnnulus
 
 unset FOAM_CASE
 export AG_OUTPUT_DIR={self.shell_quote(output_folder)}
