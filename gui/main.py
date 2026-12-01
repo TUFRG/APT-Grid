@@ -45,12 +45,12 @@ PARAMETER_HELP_TEXT = {
     "yPlusBla": "Typical y+ value along blades",
 
     # Boundary Layer manual results
-    "delHub": "",
-    "delCas": "",
-    "delBla": "",
-    "dy1Hub": "",
-    "dy1Cas": "",
-    "dy1Bla": "",
+    "delHub": "Boundary-layer thickness at the hub, in input units.",
+    "delCas": "Boundary-layer thickness at the casing, in input units.",
+    "delBla": "Boundary-layer thickness on the blades, in input units.",
+    "dy1Hub": "Height of the first cell next to the hub, in input units.",
+    "dy1Cas": "Height of the first cell next to the casing, in input units.",
+    "dy1Bla": "Height of the first cell next to the blades, in input units.",
 
     # Mesh Tuning
     "gRad": "Factor by which cells at mid-span are larger than cells adjacent to hub and casing BL blocks.",
@@ -100,7 +100,6 @@ class ParameterHelp:
         popup.configure(bg="white")
         popup.resizable(False, False)
         popup.transient(self.widget.winfo_toplevel())
-        popup.grab_set() #makes the popup modal so users are forced to x the popup to return to using the main gui
 
         popup.update_idletasks()
         x = self.widget.winfo_rootx() + 20
@@ -146,6 +145,12 @@ class ParameterHelp:
             cursor="hand2"
         )
         close_button.pack(anchor="e", padx=22, pady=(0, 20))
+
+        try:
+            popup.wait_visibility()
+            popup.grab_set() #makes the popup modal so users are forced to x the popup to return to using the main gui
+        except tk.TclError:
+            pass
 
 try:
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
