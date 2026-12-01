@@ -2,6 +2,17 @@ import os
 import shutil
 import subprocess
 
+STITCHING_TOLERANCES = {
+    "pointMergeTol": ("AG_POINT_MERGE_TOL", 0.7),
+    "edgeMergeTol": ("AG_EDGE_MERGE_TOL", 0.00006),
+    "nFacesPerSlaveEdge": ("AG_N_FACES_PER_SLAVE_EDGE", 5),
+    "edgeFaceEscapeLimit": ("AG_EDGE_FACE_ESCAPE_LIMIT", 10),
+    "integralAdjTol": ("AG_INTEGRAL_ADJ_TOL", 0.9),
+    "edgeMasterCatchFraction": ("AG_EDGE_MASTER_CATCH_FRACTION", 0.4),
+    "edgeCoPlanarTol": ("AG_EDGE_CO_PLANAR_TOL", 0.8),
+    "edgeEndCutoffTol": ("AG_EDGE_END_CUTOFF_TOL", 0.0001),
+}
+
 #openfoam_runner is a helper between the Windows GUI and openfoam in WSL
 
 class OpenFoamRunner:
@@ -350,9 +361,6 @@ exit {exit_status}
     def wsl_full_annulus_shell_command(self, source_passage_meshes_folder, source_output_folder, tolerance_values, max_cores, strict_exit=False):
         source_passage_meshes_folder = source_passage_meshes_folder.replace("\\", "/")
         source_output_folder = source_output_folder.replace("\\", "/")
-        point_merge_tol = tolerance_values.get("pointMergeTol", 0.7)
-        edge_merge_tol = tolerance_values.get("edgeMergeTol", 0.00006)
-        integral_adj_tol = tolerance_values.get("integralAdjTol", 0.9)
         exit_status = '"$MESH_STATUS"' if strict_exit else "0"
 
         return rf"""
@@ -409,9 +417,7 @@ if [ ! -f buildMesh_fullAnnulus.sh ]; then
 fi
 
 unset FOAM_CASE
-export AG_POINT_MERGE_TOL={self.shell_quote(point_merge_tol)}
-export AG_EDGE_MERGE_TOL={self.shell_quote(edge_merge_tol)}
-export AG_INTEGRAL_ADJ_TOL={self.shell_quote(integral_adj_tol)}
+{self.tolerance_exports(tolerance_values)}
 export AG_MAX_CORES={self.shell_quote(max_cores)}
 MESH_STATUS=0
 bash buildMesh_fullAnnulus.sh || MESH_STATUS=$?
@@ -481,6 +487,15 @@ if ! command -v blockMesh >/dev/null 2>&1; then
     exit 127
 fi
 """.strip()
+
+    def tolerance_exports(self, tolerance_values):
+        lines = []
+        for key, (env_name, default) in STITCHING_TOLERANCES.items():
+            value = tolerance_values.get(key, default)
+            if isinstance(default, int):
+                value = int(float(value))
+            lines.append(f"export {env_name}={self.shell_quote(value)}")
+        return "\n".join(lines)
 
     @staticmethod
     def remove_old_passage_cases_script():
@@ -584,9 +599,6 @@ exit {exit_status}
 """.strip()
 
     def native_full_annulus_shell_command(self, passage_meshes_folder, output_folder, tolerance_values, max_cores, strict_exit=False):
-        point_merge_tol = tolerance_values.get("pointMergeTol", 0.7)
-        edge_merge_tol = tolerance_values.get("edgeMergeTol", 0.00006)
-        integral_adj_tol = tolerance_values.get("integralAdjTol", 0.9)
         exit_status = '"$MESH_STATUS"' if strict_exit else "0"
 
         return f"""
@@ -609,9 +621,7 @@ rm -rf fullAnnulus
 unset FOAM_CASE
 export AG_OUTPUT_DIR={self.shell_quote(output_folder)}
 export AG_TEMPLATE_DIR="$(pwd)/template"
-export AG_POINT_MERGE_TOL={self.shell_quote(point_merge_tol)}
-export AG_EDGE_MERGE_TOL={self.shell_quote(edge_merge_tol)}
-export AG_INTEGRAL_ADJ_TOL={self.shell_quote(integral_adj_tol)}
+{self.tolerance_exports(tolerance_values)}
 export AG_MAX_CORES={self.shell_quote(max_cores)}
 MESH_STATUS=0
 bash buildMesh_fullAnnulus.sh || MESH_STATUS=$?

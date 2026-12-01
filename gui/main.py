@@ -11,7 +11,7 @@ import webbrowser
 from datetime import datetime
 from tkinter import filedialog, ttk, messagebox
 
-from openfoam_runner import OpenFoamRunner
+from openfoam_runner import OpenFoamRunner, STITCHING_TOLERANCES
 
 
 APP_TITLE = "APT Grid"
@@ -73,6 +73,11 @@ PARAMETER_HELP_TEXT = {
     "pointMergeTol": "How close two points from adjacent passages need to be (relative to local edge length) to be merged into one, when stitching the full annulus together.",
     "edgeMergeTol": "How close two edges from adjacent passages need to be to be merged into one, when stitching the full annulus together.",
     "integralAdjTol": "How far a matched point can be adjusted when snapping adjacent passage meshes together during stitching.",
+    "nFacesPerSlaveEdge": "Estimated number of faces an edge goes through when stitching the full annulus together. Must be a whole number.",
+    "edgeFaceEscapeLimit": "Edge-face interaction escape limit used when stitching the full annulus together. Must be a whole number.",
+    "edgeMasterCatchFraction": "Edge intersection master catch fraction used when stitching the full annulus together.",
+    "edgeCoPlanarTol": "Edge intersection co-planar tolerance used when stitching the full annulus together.",
+    "edgeEndCutoffTol": "Edge end cut-off tolerance used when stitching the full annulus together.",
 
     # Run
     "maxCores": "Maximum number of CPU cores used to generate passages and build passage meshes at the same time. Lower this to keep the computer responsive or to leave cores free on a shared machine.",
@@ -214,6 +219,11 @@ class AppState:
             "pointMergeTol": 0.7,
             "edgeMergeTol": 0.00006,
             "integralAdjTol": 0.9,
+            "nFacesPerSlaveEdge": 5,
+            "edgeFaceEscapeLimit": 10,
+            "edgeMasterCatchFraction": 0.4,
+            "edgeCoPlanarTol": 0.8,
+            "edgeEndCutoffTol": 0.0001,
 
             # Run
             "maxCores": AVAILABLE_CORES,
@@ -269,6 +279,11 @@ class AppState:
             "pointMergeTol",
             "edgeMergeTol",
             "integralAdjTol",
+            "nFacesPerSlaveEdge",
+            "edgeFaceEscapeLimit",
+            "edgeMasterCatchFraction",
+            "edgeCoPlanarTol",
+            "edgeEndCutoffTol",
         ])
 
 
@@ -1359,6 +1374,11 @@ class AdvancedPage(BasePage):
             ("Point merge tolerance", "pointMergeTol", 0.0, 10.0, 0.01),
             ("Edge merge tolerance", "edgeMergeTol", 0.0, 10.0, 0.00001),
             ("Integral match adjustment tolerance", "integralAdjTol", 0.0, 10.0, 0.01),
+            ("Faces per slave edge", "nFacesPerSlaveEdge", 1, 100, 1),
+            ("Edge-face escape limit", "edgeFaceEscapeLimit", 1, 100, 1),
+            ("Edge master catch fraction", "edgeMasterCatchFraction", 0.0, 10.0, 0.01),
+            ("Edge co-planar tolerance", "edgeCoPlanarTol", 0.0, 10.0, 0.01),
+            ("Edge end cut-off tolerance", "edgeEndCutoffTol", 0.0, 10.0, 0.0001),
         ]
 
         for index, (label_text, key, min_val, max_val, step) in enumerate(tolerance_fields):
@@ -1451,7 +1471,10 @@ class AdvancedPage(BasePage):
             return
 
         try:
-            self.app.state.set(key, float(value))
+            if key in ["nFacesPerSlaveEdge", "edgeFaceEscapeLimit"]:
+                self.app.state.set(key, int(float(value)))
+            else:
+                self.app.state.set(key, float(value))
         except ValueError:
             pass
 
@@ -2022,9 +2045,8 @@ class RunPage(BasePage):
         else:
             workflow_name = "Full-annulus OpenFOAM build"
             tolerance_values = {
-                "pointMergeTol": self.app.state.get("pointMergeTol", 0.7),
-                "edgeMergeTol": self.app.state.get("edgeMergeTol", 0.00006),
-                "integralAdjTol": self.app.state.get("integralAdjTol", 0.9),
+                key: self.app.state.get(key, default)
+                for key, (_, default) in STITCHING_TOLERANCES.items()
             }
             max_cores = self.app.state.get("maxCores", AVAILABLE_CORES)
             command, working_folder, bash_script = self.runner.build_full_annulus_command(output_folder, tolerance_values, max_cores)

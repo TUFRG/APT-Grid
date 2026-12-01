@@ -42,7 +42,7 @@ import sys
 
 project_dir, config_path = os.path.abspath(sys.argv[1]), sys.argv[2]
 sys.path.insert(0, os.path.join(project_dir, "gui"))
-from openfoam_runner import OpenFoamRunner
+from openfoam_runner import OpenFoamRunner, STITCHING_TOLERANCES
 
 with open(config_path, encoding="utf-8") as file:
     config = json.load(file)
@@ -62,11 +62,7 @@ if len(passages) == 1:
 elif len(passages) == 2:
     command, _, _ = runner.build_multipassage_command(output_folder, strict_exit=True)
 else:
-    tolerance_values = {
-        "pointMergeTol": config.get("pointMergeTol", 0.7),
-        "edgeMergeTol": config.get("edgeMergeTol", 0.00006),
-        "integralAdjTol": config.get("integralAdjTol", 0.9),
-    }
+    tolerance_values = {key: config[key] for key in STITCHING_TOLERANCES if key in config}
     try:
         max_cores = int(config.get("maxCores", 0))
     except (TypeError, ValueError):
