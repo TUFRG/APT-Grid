@@ -5,7 +5,11 @@
 
 set -e
 
-passages=$(ls ../outputData/ | wc -l)
+outputDir="$(cd "${AG_OUTPUT_DIR:-../outputData}" && pwd)"
+templateDir="${AG_TEMPLATE_DIR:-../template}"
+export outputDir templateDir
+
+passages=$(ls -d "$outputDir"/passage[0-9]* | wc -l)
 passagem1=$((passages - 1))
 passagem2=$((passages - 2))
 
@@ -14,10 +18,10 @@ build_passage_mesh() {
 	i="$1"
 	echo "Creating mesh for passage$i ..."
 	mkdir -p passage$i
-	cp -r ../template/* passage$i/
+	cp -r "$templateDir"/* passage$i/
 	cd passage$i
-	cp ../../outputData/passage$i/*.stl constant/geometry/
-	cp ../../outputData/passage$i/passageParameters system/
+	cp "$outputDir"/passage$i/*.stl constant/geometry/
+	cp "$outputDir"/passage$i/passageParameters system/
 	./geomUpdate.sh
 	sed -i "s/pCyclic/pCyclic$i/" system/blockMeshDict
 	sed -i "s/nCyclic/nCyclic$i/" system/blockMeshDict

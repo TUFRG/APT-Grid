@@ -2,13 +2,15 @@
 
 set -e
 
+outputDir="$(cd "${AG_OUTPUT_DIR:-../outputData}" && pwd)"
+
 clear
 
 mkdir -p passage0
 cp -r template/* passage0/
 cd passage0
-cp ../../outputData/passage0/*.stl constant/geometry/
-cp ../../outputData/passage0/passageParameters system/
+cp "$outputDir"/passage0/*.stl constant/geometry/
+cp "$outputDir"/passage0/passageParameters system/
 ./geomUpdate.sh
 sed -i 's/pCyclic/pCyclic0/' system/blockMeshDict
 blockMesh
@@ -18,8 +20,8 @@ cd ..
 mkdir -p passage1
 cp -r template/* passage1/
 cd passage1
-cp ../../outputData/passage1/*.stl constant/geometry/
-cp ../../outputData/passage1/passageParameters system/
+cp "$outputDir"/passage1/*.stl constant/geometry/
+cp "$outputDir"/passage1/passageParameters system/
 ./geomUpdate.sh
 sed -i 's/nCyclic/nCyclic1/' system/blockMeshDict
 blockMesh

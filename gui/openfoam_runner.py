@@ -452,6 +452,170 @@ fi
 exit {exit_status}
 """.strip()
 
+    @staticmethod
+    def openfoam_setup_script():
+        return """
+if ! command -v blockMesh >/dev/null 2>&1; then
+    if [ -f "$HOME/.bashrc" ]; then
+        . "$HOME/.bashrc" || true
+    fi
+fi
+
+if ! command -v blockMesh >/dev/null 2>&1; then
+    if [ -f /usr/lib/openfoam/openfoam2412/etc/bashrc ]; then
+        . /usr/lib/openfoam/openfoam2412/etc/bashrc || true
+    elif [ -f /opt/openfoam12/etc/bashrc ]; then
+        . /opt/openfoam12/etc/bashrc || true
+    elif [ -f /usr/lib/openfoam/openfoam12/etc/bashrc ]; then
+        . /usr/lib/openfoam/openfoam12/etc/bashrc || true
+    fi
+fi
+
+if ! command -v blockMesh >/dev/null 2>&1; then
+    echo "[Error] blockMesh was not found after loading OpenFOAM."
+    exit 127
+fi
+""".strip()
+
+    @staticmethod
+    def remove_old_passage_cases_script():
+        return """
+for CASE_DIR in passage*; do
+    case "$CASE_DIR" in
+        passage|passage*[!0-9]*) ;;
+        *) rm -rf "$CASE_DIR" ;;
+    esac
+done
+""".strip()
+
+    def native_single_passage_shell_command(self, passage_meshes_folder, output_folder, passage_name="passage0", strict_exit=False):
+        safe_passage_name = str(passage_name).replace("'", "")
+        exit_status = '"$CHECKMESH_STATUS"' if strict_exit else "0"
+
+        return f"""
+{self.openfoam_setup_script()}
+
+set -e
+
+PASSAGE_MESHES={self.shell_quote(passage_meshes_folder)}
+OUTPUT_DIR={self.shell_quote(output_folder)}
+PASSAGE_NAME={self.shell_quote(safe_passage_name)}
+
+cd "$PASSAGE_MESHES"
+echo "[OpenFOAM folder] $(pwd)"
+
+if [ ! -d "$OUTPUT_DIR/$PASSAGE_NAME" ]; then
+    echo "[Error] Missing generated folder: $OUTPUT_DIR/$PASSAGE_NAME"
+    exit 2
+fi
+
+if ! ls "$OUTPUT_DIR/$PASSAGE_NAME"/*.stl >/dev/null 2>&1; then
+    echo "[Error] No STL files found in: $OUTPUT_DIR/$PASSAGE_NAME"
+    exit 2
+fi
+
+if [ ! -f "$OUTPUT_DIR/$PASSAGE_NAME/passageParameters" ]; then
+    echo "[Error] Missing passageParameters in: $OUTPUT_DIR/$PASSAGE_NAME"
+    exit 2
+fi
+
+rm -rf "$PASSAGE_NAME"
+mkdir -p "$PASSAGE_NAME"
+cp -a template/. "$PASSAGE_NAME/"
+mkdir -p "$PASSAGE_NAME/constant/geometry" "$PASSAGE_NAME/system"
+cp "$OUTPUT_DIR/$PASSAGE_NAME"/*.stl "$PASSAGE_NAME/constant/geometry/"
+cp "$OUTPUT_DIR/$PASSAGE_NAME/passageParameters" "$PASSAGE_NAME/system/"
+
+cd "$PASSAGE_NAME"
+
+if [ ! -f ./geomUpdate.sh ]; then
+    echo "[Error] Missing geomUpdate.sh in case folder: $(pwd)"
+    exit 2
+fi
+
+bash ./geomUpdate.sh
+
+export FOAM_CASE="$(pwd)"
+echo "[OpenFOAM case folder] $(pwd)"
+
+blockMesh
+CHECKMESH_STATUS=0
+checkMesh || CHECKMESH_STATUS=$?
+
+if [ "$CHECKMESH_STATUS" -ne 0 ]; then
+    echo "[Warning] checkMesh returned status $CHECKMESH_STATUS."
+fi
+exit {exit_status}
+""".strip()
+
+    def native_multipassage_shell_command(self, passage_meshes_folder, output_folder, strict_exit=False):
+        exit_status = '"$MESH_STATUS"' if strict_exit else "0"
+
+        return f"""
+{self.openfoam_setup_script()}
+
+set -e
+
+cd {self.shell_quote(passage_meshes_folder)}
+echo "[OpenFOAM folder] $(pwd)"
+
+if [ ! -f multipassagetest.sh ]; then
+    echo "[Error] Missing multipassagetest.sh in: $(pwd)"
+    exit 2
+fi
+
+mkdir -p template/constant/geometry template/system
+{self.remove_old_passage_cases_script()}
+
+unset FOAM_CASE
+export AG_OUTPUT_DIR={self.shell_quote(output_folder)}
+MESH_STATUS=0
+bash multipassagetest.sh || MESH_STATUS=$?
+
+if [ "$MESH_STATUS" -ne 0 ]; then
+    echo "[Warning] multipassagetest.sh returned status $MESH_STATUS."
+fi
+exit {exit_status}
+""".strip()
+
+    def native_full_annulus_shell_command(self, passage_meshes_folder, output_folder, tolerance_values, max_cores, strict_exit=False):
+        point_merge_tol = tolerance_values.get("pointMergeTol", 0.7)
+        edge_merge_tol = tolerance_values.get("edgeMergeTol", 0.00006)
+        integral_adj_tol = tolerance_values.get("integralAdjTol", 0.9)
+        exit_status = '"$MESH_STATUS"' if strict_exit else "0"
+
+        return f"""
+{self.openfoam_setup_script()}
+
+set -e
+
+cd {self.shell_quote(passage_meshes_folder)}
+echo "[OpenFOAM folder] $(pwd)"
+
+if [ ! -f buildMesh_fullAnnulus.sh ]; then
+    echo "[Error] Missing buildMesh_fullAnnulus.sh in: $(pwd)"
+    exit 2
+fi
+
+mkdir -p template/constant/geometry template/system
+{self.remove_old_passage_cases_script()}
+
+unset FOAM_CASE
+export AG_OUTPUT_DIR={self.shell_quote(output_folder)}
+export AG_TEMPLATE_DIR="$(pwd)/template"
+export AG_POINT_MERGE_TOL={self.shell_quote(point_merge_tol)}
+export AG_EDGE_MERGE_TOL={self.shell_quote(edge_merge_tol)}
+export AG_INTEGRAL_ADJ_TOL={self.shell_quote(integral_adj_tol)}
+export AG_MAX_CORES={self.shell_quote(max_cores)}
+MESH_STATUS=0
+bash buildMesh_fullAnnulus.sh || MESH_STATUS=$?
+
+if [ "$MESH_STATUS" -ne 0 ]; then
+    echo "[Warning] buildMesh_fullAnnulus.sh returned status $MESH_STATUS."
+fi
+exit {exit_status}
+""".strip()
+
     def write_shell_script(self, shell_command, script_filename, output_folder):
         """Write a temporary shell script to output_folder and return its local path"""
         os.makedirs(output_folder, exist_ok=True)
@@ -502,11 +666,7 @@ exit {exit_status}
             return None, working_folder, bash_script
 
         # if native linux/macOS path: run OpenFOAM directly with bash, no WSL path conversion
-        shell_command = self.wsl_multipassage_shell_command(
-            working_folder.replace("\\", "/"),
-            output_folder.replace("\\", "/"),
-            strict_exit
-        )
+        shell_command = self.native_multipassage_shell_command(working_folder, output_folder, strict_exit)
         script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_multipassage.sh", output_folder)
         return ["bash", script_path], working_folder, bash_script
 
@@ -541,12 +701,8 @@ exit {exit_status}
 
             return None, working_folder, bash_script
 
-        shell_command = self.wsl_full_annulus_shell_command(
-            working_folder.replace("\\", "/"),
-            output_folder.replace("\\", "/"),
-            tolerance_values,
-            max_cores,
-            strict_exit
+        shell_command = self.native_full_annulus_shell_command(
+            working_folder, output_folder, tolerance_values, max_cores, strict_exit
         )
         script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_full_annulus.sh", output_folder)
         return ["bash", script_path], working_folder, bash_script
@@ -611,11 +767,8 @@ exit {exit_status}
 
             return None, working_folder
 
-        shell_command = self.wsl_single_passage_shell_command(
-            working_folder.replace("\\", "/"),
-            output_folder.replace("\\", "/"),
-            passage_name,
-            strict_exit
+        shell_command = self.native_single_passage_shell_command(
+            working_folder, output_folder, passage_name, strict_exit
         )
         script_path = self.write_shell_script(shell_command, "aptgrid_openfoam_single.sh", output_folder)
         return ["bash", script_path], working_folder
